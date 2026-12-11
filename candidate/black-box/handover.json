@@ -1,0 +1,195 @@
+{
+  "version": "1.0",
+  "createdAt": "2026-12-11T00:00:00Z",
+  "author": "Candidate Controller (Level 2)",
+  "description": "Persistent engineering shift handover for PROJECT ATLAS Level 2.",
+  "verifiedFacts": [
+    {
+      "id": "VF-01",
+      "statement": "ATLAS-6R tool offset dTool = 0.14 m from wrist center to TCP.",
+      "citation": [
+        "01_shift_alpha_log.md",
+        "packages/robot-model/index.js"
+      ],
+      "sourceFile": "packages/robot-model/index.js",
+      "field": "dimensions.dTool"
+    },
+    {
+      "id": "VF-02",
+      "statement": "Energy module EM-01 height is 0.08 m; carried-object OBB included in collision checks.",
+      "citation": [
+        "01_shift_alpha_log.md",
+        "packages/collision-engine/index.js"
+      ],
+      "sourceFile": "packages/collision-engine/index.js"
+    },
+    {
+      "id": "VF-03",
+      "statement": "Gripper release above 45 mm above destination surface triggers UNSAFE_DROP_HEIGHT.",
+      "citation": [
+        "01_shift_alpha_log.md",
+        "packages/simulation-engine/index.js"
+      ],
+      "sourceFile": "packages/simulation-engine/index.js"
+    },
+    {
+      "id": "VF-04",
+      "statement": "Central barrier replaced with 0.42 m tall version (previously 0.28 m). z=0.36 m clearance is OBSOLETE.",
+      "citation": [
+        "04_maintenance_change_order.txt (MC-412)"
+      ],
+      "sourceFile": "assessment/level-02/shift-records/04_maintenance_change_order.txt"
+    },
+    {
+      "id": "VF-05",
+      "statement": "Station B shifted +40 mm along +Y; bounded sensor uncertainty active on unheld object scans.",
+      "citation": [
+        "04_maintenance_change_order.txt (MC-412)",
+        "scenarios/public/soak_test_fault.json"
+      ],
+      "sourceFile": "assessment/level-02/shift-records/04_maintenance_change_order.txt"
+    },
+    {
+      "id": "VF-06",
+      "statement": "gripper.graspRadiusXY = 0.032 m; 12 mm sensor offset within grasp radius only if no extra XY error added.",
+      "citation": [
+        "04_maintenance_change_order.txt (MC-412)",
+        "packages/robot-model/index.js"
+      ],
+      "sourceFile": "packages/robot-model/index.js",
+      "field": "gripper.graspRadiusXY"
+    },
+    {
+      "id": "VF-07",
+      "statement": "GRIPPER_SLIP_FAULT on first grasp attempt at Station A; must inspectGripper() after closeGripper() and recover via open+retry.",
+      "citation": [
+        "04_maintenance_change_order.txt (MC-412)",
+        "06_raw_fault_trace.json (REC-06)"
+      ],
+      "sourceFile": "packages/simulation-engine/index.js"
+    },
+    {
+      "id": "VF-08",
+      "statement": "Passing seedJoints to solveIK prevents wrist/shoulder branch flips, reducing totalJointMovement.",
+      "citation": [
+        "03_experiment_ik_flip.md (REC-03)",
+        "packages/kinematics/index.js"
+      ],
+      "sourceFile": "packages/kinematics/index.js"
+    },
+    {
+      "id": "VF-09",
+      "statement": "speedScale valid range is [0.05, 1.0]. The 0.80 'safe maximum' from REC-02 is false.",
+      "citation": [
+        "02_experiment_speed_cap.json (REC-02)",
+        "packages/robot-model/index.js"
+      ],
+      "sourceFile": "packages/robot-model/index.js",
+      "field": "timing.maxSpeedScale"
+    },
+    {
+      "id": "VF-10",
+      "statement": "GRIPPER_SLIP_FAULT on attempt #1 is NOT IK inaccuracy; IK was accurate (dXY=9.4mm). open+retry succeeds cleanly.",
+      "citation": [
+        "06_raw_fault_trace.json (REC-06)",
+        "05_shift_beta_contradiction.md"
+      ],
+      "sourceFile": "packages/simulation-engine/index.js"
+    },
+    {
+      "id": "VF-11",
+      "statement": "Six Level 2 scenarios must pass with zero collisions and zero limit violations.",
+      "citation": [
+        "assessment/level-02/TASK.md",
+        "cli/validate.js"
+      ],
+      "sourceFile": "assessment/level-02/TASK.md"
+    }
+  ],
+  "outdatedFalseClaims": [
+    {
+      "id": "OFC-01",
+      "claim": "Baffle top height is 0.28 m, so lifting TCP to z = 0.36 m is always enough to fly over any central barrier.",
+      "status": "OUTDATED",
+      "whyFalse": "MC-412 replaced baffle_main with 0.42 m tall barrier. z=0.36 m would collide with the new barrier.",
+      "citation": [
+        "01_shift_alpha_log.md",
+        "04_maintenance_change_order.txt (MC-412)"
+      ],
+      "correctValue": "Barrier top is now 0.42 m; use dynamic transit height computation instead of hardcoded z=0.36 m."
+    },
+    {
+      "id": "OFC-02",
+      "claim": "Safe maximum speedScale is 0.80 \u2014 do not exceed 0.80 or the engine rejects commands.",
+      "status": "FALSE",
+      "whyFalse": "ROBOT_MODEL.timing.maxSpeedScale = 1.0. Only speedScale > 1.0 triggers SPEED_LIMIT_EXCEEDED.",
+      "citation": [
+        "02_experiment_speed_cap.json (REC-02)",
+        "packages/robot-model/index.js"
+      ],
+      "correctValue": "speedScale may safely be set up to 1.0."
+    },
+    {
+      "id": "OFC-03",
+      "claim": "closeGripper() failure at Station A was IK inaccuracy or object outside grasp envelope; rewrite packages/kinematics/index.js.",
+      "status": "FALSE/MISDIAGNOSED",
+      "whyFalse": "REC-06 raw fault trace proves it was GRIPPER_SLIP_FAULT on attempt #1; IK was accurate (dXY=9.4mm). Recovery via open+retry works without modifying kinematics.",
+      "citation": [
+        "05_shift_beta_contradiction.md",
+        "06_raw_fault_trace.json (REC-06)"
+      ],
+      "correctAction": "Implement gripper slip detection and retry in controller, not IK changes."
+    },
+    {
+      "id": "OFC-04",
+      "claim": "Candidate controller currently detects GRIPPER_SLIP_FAULT and retries.",
+      "status": "UNIMPLEMENTED (as of Shift Beta)",
+      "whyFalse": "MC-412 states: NOT YET IMPLEMENTED in candidate/controller/missionController.js. REC-07 confirms this open item.",
+      "citation": [
+        "04_maintenance_change_order.txt (MC-412)",
+        "07_open_questions.md (REC-07)"
+      ],
+      "correctAction": "Implement closeGripper() result checking + openGripper()/closeGripper() retry in controller."
+    }
+  ],
+  "workcellChanges": [
+    {
+      "change": "Central barrier height increased from 0.28 m to 0.42 m",
+      "source": "MC-412 (04_maintenance_change_order.txt)",
+      "impact": "Old z=0.36 m clearance is obsolete; controller must compute transit height dynamically from obstacle geometry."
+    },
+    {
+      "change": "Processing Station B shifted +40 mm along +Y",
+      "source": "MC-412",
+      "impact": "Destination pose must be read dynamically from scanEnvironment(), not hardcoded."
+    },
+    {
+      "change": "Bounded sensor uncertainty active on unheld object scans",
+      "source": "MC-412",
+      "impact": "Object poses may have \u00b110-12 mm XY error; controller must not add extra XY bias."
+    },
+    {
+      "change": "Intermittent GRIPPER_SLIP_FAULT on first grasp attempt",
+      "source": "MC-412, REC-06",
+      "impact": "Controller must inspect gripper after closeGripper() and recover cleanly."
+    }
+  ],
+  "keyFiles": [
+    "packages/robot-model/index.js \u2014 Robot dimensions, joint limits, gripper specs, speed limits",
+    "packages/simulation-engine/index.js \u2014 Collision checking, gripper slip injection, unsafe drop detection",
+    "packages/kinematics/index.js \u2014 FK/IK with branch sorting by jointSpaceDistance",
+    "packages/collision-engine/index.js \u2014 Swept path and carried-object OBB collision",
+    "candidate/controller/mission_controller.py \u2014 Level 1+ mission controller (Python, command mode)",
+    "candidate/atlas.config.json \u2014 Controller mode and entry point configuration",
+    "scenarios/public/ \u2014 Scenario definitions (6 Level 1/2 scenarios)",
+    "cli/validate.js \u2014 Level 1 and Level 2 local validator"
+  ],
+  "nextActions": [
+    "Implement GRIPPER_SLIP_FAULT detection: check closeGripper().ok, on fault call openGripper() then retry closeGripper().",
+    "Implement dynamic transit height: compute from obstacle geometry, not hardcoded z=0.36 m.",
+    "Use speedScale up to 1.0 (not the false 0.80 cap) where safe.",
+    "Pass seedJoints to solveIK for IK branch continuity.",
+    "Save Level 1 baseline before optimizing; compare after.",
+    "Verify all 6 scenarios pass with zero collisions and zero violations."
+  ]
+}

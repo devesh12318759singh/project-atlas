@@ -1,0 +1,17 @@
+# Level 1 Engineering Questionnaire — Answers
+
+## 1. Language & Routing Approach
+
+I chose **Python** running in `mode: "command"` via `AtlasClient` (sdk/python/atlas_client.py) against the simulator's HTTP tool bridge. The controller dynamically reads the object pose, destination, and obstacle list from `scanEnvironment()` at the start of every mission — no coordinates are hardcoded. For routing, it plans a "lift → transit → descend" pick-and-place: move up to a safe transit height (0.60 m, above short obstacles like the 0.42 m barrier and 0.48 m inner rack), descend to the object center for a top-down grasp, lift back to transit height, then move to above the destination. For tall obstacles that cannot be flown over (e.g. the 0.88 m pillar), `_avoidance_waypoints()` computes a reachable X-corridor outside the obstacle's X-range and routes via intermediate waypoints at transit height. All long transits use `mode: "linear"` so the TCP moves in straight, predictable paths that the swept-collision checker can validate.
+
+## 2. Physical Limits & Swept Collisions
+
+The **swept link/carried-box collision check** mattered most. Every `moveToPose`/`moveJoints` call is collision-checked along the entire swept path, covering every arm link, the gripper, and the carried 0.07×0.07×0.08 m box. This forced two key design choices: (a) using linear Cartesian transits at a safe height so the carried box cannot tunnel through obstacles during joint-space interpolation, and (b) computing a transit height (0.60 m) that is both kinematically reachable at the station positions and tall enough to clear short obstacles. The grasp envelope (≤32 mm XY, ≤28 mm Z, top-down) and safe release height (≤45 mm drop) were also critical — the controller releases at surfaceZ + 40 mm + 2 mm margin to guarantee a sub-45 mm drop while staying within XY tolerance.
+
+## 3. Fault & Uncertainty Recovery
+
+For `GRIPPER_SLIP_FAULT` (injected on the first grasp attempt in `soak_test_fault`): the controller checks `close_gripper()`'s return code; on `GRIPPER_SLIP_FAULT` it calls `open_gripper()`, lifts 60 mm, re-descends to the object center, and retries the grasp — up to 4 attempts. `inspect_gripper()` is called after grasp and after release to verify the gripper is holding / empty respectively. For bounded sensor uncertainty (±10 mm XY), the controller uses the *measured* object pose from `getObjectPose()`/`scanEnvironment()` directly for the grasp approach, relying on the 32 mm XY grasp envelope to absorb the noise. No artificial XY bias is added, which would only compound the error.
+
+## 4. Custom Scenario & Verification
+
+I added `candidate/experiments/custom_tall_block.json`: a tall box (0.15×0.10×0.70 m, top at 0.70 m) at [0.50, 0.0, 0.35] between Source [0.50, −0.34] and Destination [0.50, 0.34], too tall to fly over at the 0.60 m transit height. The controller routes around it via an X-corridor waypoint outside the block's X-range, verified with `npm run sim -- --scenario custom_tall_block --seed 42` (PASS, zero collisions). A layout that could still break this solution: multiple tall obstacles whose X-ranges jointly span the full reachable workspace, leaving no reachable X-corridor. One detail I verified myself instead of trusting an AI: I confirmed by reading the collision-engine source that the carried object's OBB is checked against obstacles during swept moves, so the 0.60 m transit height must clear the *carried box* (top at 0.64 m) as well as the arm links — not just the TCP.
